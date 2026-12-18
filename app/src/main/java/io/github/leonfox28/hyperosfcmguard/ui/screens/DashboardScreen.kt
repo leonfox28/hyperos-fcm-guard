@@ -199,57 +199,43 @@ private fun HeroStatusCard(
     onGrantPermission: () -> Unit,
     onRefreshProbe: () -> Unit,
 ) {
-    val (containerColor, accentColor, icon, headline, subtitle) =
+    val (containerColor, accentColor, icon, headline) =
         when {
             !hasWritePermission ->
-                Tuple5(
+                Tuple4(
                     if (darkTheme) StatusPalette.WarningContainerDark else StatusPalette.WarningContainerLight,
                     if (darkTheme) StatusPalette.WarningDark else StatusPalette.WarningLight,
                     Icons.Rounded.WarningAmber,
                     "需要「修改系统设置」权限",
-                    null,
                 )
             !gmsProtected ->
-                Tuple5(
+                Tuple4(
                     MaterialTheme.colorScheme.errorContainer,
                     MaterialTheme.colorScheme.error,
                     Icons.Rounded.GppMaybe,
                     "GMS 未受白名单保护",
-                    null,
                 )
             probe?.overallHealth == OverallFcmHealth.ERROR ->
-                Tuple5(
+                Tuple4(
                     MaterialTheme.colorScheme.errorContainer,
                     MaterialTheme.colorScheme.error,
                     Icons.Rounded.ErrorOutline,
-                    "FCM 网络异常",
-                    probe.summaryText,
+                    if (probe.hijackCheck.suspectedHijack) "检测到代理劫持" else "FCM 全部端口不可达",
                 )
             probe?.overallHealth == OverallFcmHealth.WARNING ->
-                Tuple5(
+                Tuple4(
                     if (darkTheme) StatusPalette.WarningContainerDark else StatusPalette.WarningContainerLight,
                     if (darkTheme) StatusPalette.WarningDark else StatusPalette.WarningLight,
                     Icons.Rounded.WarningAmber,
-                    "GMS 已保护 · 存在警告",
-                    probe.summaryText,
+                    "存在警告",
                 )
-            else -> {
-                val healthyList =
-                    probe?.endpoints?.filter { it.reachable && it.certValidGoogle }.orEmpty()
-                val best =
-                    healthyList.firstOrNull { it.isPrimary }
-                        ?: healthyList.minByOrNull { it.latencyMs }
-                Tuple5(
+            else ->
+                Tuple4(
                     if (darkTheme) StatusPalette.HealthyContainerDark else StatusPalette.HealthyContainerLight,
                     if (darkTheme) StatusPalette.HealthyDark else StatusPalette.HealthyLight,
                     Icons.Rounded.GppGood,
-                    "GMS 白名单守护正常",
-                    best?.let { ep ->
-                        val total = probe?.endpoints?.size ?: healthyList.size
-                        "${ep.host}:${ep.port} · ${ep.latencyMs} ms（${healthyList.size}/$total 可用）"
-                    },
+                    "GMS 与 FCM 正常",
                 )
-            }
         }
 
     Card(
@@ -274,22 +260,13 @@ private fun HeroStatusCard(
                     }
                 }
                 Spacer(Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = headline,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor,
-                    )
-                    if (!subtitle.isNullOrBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                        )
-                    }
-                }
+                Text(
+                    text = headline,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    modifier = Modifier.weight(1f),
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -422,50 +399,51 @@ private fun GuardControlCard(
                 )
             }
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                AssistChip(
-                    onClick = onOpenWriteSettings,
-                    label = {
-                        Text(
-                            text = if (envInfo.hasWriteSettings) "系统设置已授权" else "授予系统设置权限",
-                            maxLines = 1,
-                            softWrap = false,
+            if (!envInfo.hasWriteSettings || !envInfo.ignoringBatteryOptimizations) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (!envInfo.hasWriteSettings) {
+                        AssistChip(
+                            onClick = onOpenWriteSettings,
+                            label = {
+                                Text(
+                                    text = "授予系统设置权限",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.WarningAmber,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
                         )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector =
-                                if (envInfo.hasWriteSettings) Icons.Rounded.CheckCircle
-                                else Icons.Rounded.WarningAmber,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
+                    }
+                    if (!envInfo.ignoringBatteryOptimizations) {
+                        AssistChip(
+                            onClick = onRequestBatteryIgnore,
+                            label = {
+                                Text(
+                                    text = "忽略电池优化",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.BatteryAlert,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
                         )
-                    },
-                )
-                AssistChip(
-                    onClick = onRequestBatteryIgnore,
-                    label = {
-                        Text(
-                            text =
-                                if (envInfo.ignoringBatteryOptimizations) "电池优化已忽略" else "忽略电池优化",
-                            maxLines = 1,
-                            softWrap = false,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector =
-                                if (envInfo.ignoringBatteryOptimizations) Icons.Rounded.CheckCircle
-                                else Icons.Rounded.BatteryAlert,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
-                )
+                    }
+                }
             }
         }
     }
@@ -768,12 +746,11 @@ private fun EventLogRow(event: GuardEvent, darkTheme: Boolean) {
     }
 }
 
-private data class Tuple5<A, B, C, D, E>(
+private data class Tuple4<A, B, C, D>(
     val a: A,
     val b: B,
     val c: C,
     val d: D,
-    val e: E,
 )
 
 private fun formatShortTime(timestampMs: Long): String {
