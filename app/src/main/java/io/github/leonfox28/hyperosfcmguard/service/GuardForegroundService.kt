@@ -224,16 +224,20 @@ class GuardForegroundService : Service() {
     private fun buildStatusNotification(): Notification {
         val gmsProtected = MilletGuardManager.isGmsProtected(this)
         val probe = prefs.latestProbe.value
-        val primary = probe?.endpoints?.firstOrNull { it.isPrimary }
+        val healthyEndpoints =
+            probe?.endpoints?.filter { it.reachable && it.certValidGoogle }.orEmpty()
+        val bestEndpoint =
+            healthyEndpoints.firstOrNull { it.isPrimary }
+                ?: healthyEndpoints.minByOrNull { it.latencyMs }
 
         val title =
             when {
                 !gmsProtected -> "GMS 未在白名单 · 需要权限或修复"
                 probe == null -> "GMS 已受保护 · 等待检测 FCM"
                 probe.overallHealth == OverallFcmHealth.HEALTHY ->
-                    "GMS 已受保护 · FCM 正常 (${primary?.latencyMs ?: 0}ms)"
+                    "GMS 已受保护 · FCM 正常 (${bestEndpoint?.latencyMs ?: 0}ms)"
                 probe.overallHealth == OverallFcmHealth.WARNING -> "GMS 已受保护 · FCM 存在警告"
-                else -> "FCM 通道异常 · 点击查看原因"
+                else -> "FCM 全部端口不可达 · 点击查看"
             }
 
         val content =
@@ -316,7 +320,7 @@ class GuardForegroundService : Service() {
                 "FCM 断连与劫持告警",
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = "当检测到 mtalk.google.com:5228 无法连通或被代理劫持时提醒"
+                description = "当检测到全部 FCM 端口均无法连通时提醒"
             }
         nm.createNotificationChannel(statusChannel)
         nm.createNotificationChannel(alertChannel)

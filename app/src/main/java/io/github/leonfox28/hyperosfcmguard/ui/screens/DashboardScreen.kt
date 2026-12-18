@@ -233,16 +233,23 @@ private fun HeroStatusCard(
                     "GMS 已保护 · 存在警告",
                     probe.summaryText,
                 )
-            else ->
+            else -> {
+                val healthyList =
+                    probe?.endpoints?.filter { it.reachable && it.certValidGoogle }.orEmpty()
+                val best =
+                    healthyList.firstOrNull { it.isPrimary }
+                        ?: healthyList.minByOrNull { it.latencyMs }
                 Tuple5(
                     if (darkTheme) StatusPalette.HealthyContainerDark else StatusPalette.HealthyContainerLight,
                     if (darkTheme) StatusPalette.HealthyDark else StatusPalette.HealthyLight,
                     Icons.Rounded.GppGood,
                     "GMS 白名单守护正常",
-                    probe?.endpoints?.firstOrNull { it.isPrimary }?.let { ep ->
-                        if (ep.reachable) "mtalk.google.com:5228 · ${ep.latencyMs} ms" else null
+                    best?.let { ep ->
+                        val total = probe?.endpoints?.size ?: healthyList.size
+                        "${ep.host}:${ep.port} · ${ep.latencyMs} ms（${healthyList.size}/$total 可用）"
                     },
                 )
+            }
         }
 
     Card(

@@ -87,31 +87,12 @@ object FcmMonitor {
                     probeJobs.awaitAll() to hijackJob.await()
                 }
 
-            val primary = endpointResults.firstOrNull { it.isPrimary }
-            val primaryOk = primary?.reachable == true && primary.certValidGoogle
-            val reachableCount = endpointResults.count { it.reachable && it.certValidGoogle }
-
             val (health, summary) =
-                when {
-                    !primaryOk && hijackResult.suspectedHijack ->
-                        OverallFcmHealth.ERROR to
-                            "检测到代理劫持（${hijackResult.serverHeader ?: "异常响应"}），主端口 5228 无法建立 TLS；请将谷歌 FCM 规则设为 DIRECT 或更换代理节点"
-                    !primaryOk ->
-                        OverallFcmHealth.ERROR to
-                            "FCM 主端口 mtalk.google.com:5228 不可达（${primary?.errorMessage ?: "握手失败"}）"
-                    !gmsProtected ->
-                        OverallFcmHealth.WARNING to
-                            "FCM 网络通畅（${primary.latencyMs}ms），但 GMS 不在白名单内，息屏可能被冻结"
-                    hijackResult.suspectedHijack ->
-                        OverallFcmHealth.WARNING to
-                            "主端口 5228 可用（${primary.latencyMs}ms），但 80 端口返回异常代理头（${hijackResult.serverHeader}）"
-                    reachableCount < endpointResults.size ->
-                        OverallFcmHealth.HEALTHY to
-                            "FCM 主通道正常（${primary.latencyMs}ms · $reachableCount/${endpointResults.size} 端点可用）"
-                    else ->
-                        OverallFcmHealth.HEALTHY to
-                            "FCM 全通道健康（${primary.latencyMs}ms · Google 证书校验通过）"
-                }
+                evaluateHealth(
+                    endpoints = endpointResults,
+                    hijackCheck = hijackResult,
+                    gmsProtected = gmsProtected,
+                )
 
             FcmProbeReport(
                 timestampMs = System.currentTimeMillis(),
@@ -124,6 +105,35 @@ object FcmMonitor {
                 summaryText = summary,
             )
         }
+
+    internal fun evaluateHealth(
+        endpoints: List<FcmEndpointResult>,
+        hijackCheck: HijackCheckResult,
+        gmsProtected: Boolean,
+    ): Pair<OverallFcmHealth, String> {
+        val healthyEndpoints = endpoints.filter { it.reachable && it.certValidGoogle }
+        val reachableCount = healthyEndpoints.size
+        val bestEndpoint =
+            healthyEndpoints.firstOrNull { it.isPrimary }
+                ?: healthyEndpoints.minByOrNull { it.latencyMs }
+
+        return when {
+            reachableCount == 0 && hijackCheck.suspectedHijack ->
+                OverallFcmHealth.ERROR to
+                    "检测到代理劫持（${hijackCheck.serverHeader ?: "异常响应"}），全部 FCM 端口不可达；请将谷歌 FCM 规则设为 DIRECT 或更换节点"
+            reachableCount == 0 ->
+                OverallFcmHealth.ERROR to "全部 FCM 端口不可达，请检查网络或代理设置"
+            !gmsProtected ->
+                OverallFcmHealth.WARNING to
+                    "FCM 通道可用（${bestEndpoint!!.latencyMs}ms · $reachableCount/${endpoints.size}），但 GMS 未在白名单"
+            reachableCount < endpoints.size ->
+                OverallFcmHealth.HEALTHY to
+                    "${bestEndpoint!!.host}:${bestEndpoint.port} · ${bestEndpoint.latencyMs}ms（$reachableCount/${endpoints.size} 端点可用）"
+            else ->
+                OverallFcmHealth.HEALTHY to
+                    "${bestEndpoint!!.host}:${bestEndpoint.port} · ${bestEndpoint.latencyMs}ms（全部 ${endpoints.size} 端点可用）"
+        }
+    }
 
     private fun probeEndpoint(spec: EndpointSpec): FcmEndpointResult {
         val startNs = System.nanoTime()
