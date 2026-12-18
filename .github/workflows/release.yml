@@ -1,0 +1,93 @@
+name: Build and Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.1)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Configure release signing (if secrets are configured)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > release.keystore
+            cat > key.properties <<EOF
+          storeFile=release.keystore
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+            echo "Release signing configured."
+          else
+            echo "No release signing secrets configured; falling back to debug keystore."
+          fi
+
+      - name: Determine version metadata
+        id: ver
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          VERSION_NAME="${TAG#v}"
+          if [ -z "$VERSION_NAME" ] || [ "$VERSION_NAME" = "main" ]; then
+            VERSION_NAME="1.0.0"
+            TAG="v1.0.0"
+          fi
+          VERSION_CODE="${GITHUB_RUN_NUMBER:-1}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests and assemble Release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease \
+            -PversionName="${{ steps.ver.outputs.version_name }}" \
+            -PversionCode="${{ steps.ver.outputs.version_code }}" \
+            --no-daemon
+
+      - name: Rename APK asset
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk \
+            "hyperos-fcm-guard-${{ steps.ver.outputs.tag }}-release.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hyperos-fcm-guard-${{ steps.ver.outputs.tag }}
+          path: hyperos-fcm-guard-${{ steps.ver.outputs.tag }}-release.apk
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: hyperos-fcm-guard-${{ steps.ver.outputs.tag }}-release.apk
