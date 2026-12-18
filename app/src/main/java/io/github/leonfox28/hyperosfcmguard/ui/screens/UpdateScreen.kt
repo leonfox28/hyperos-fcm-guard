@@ -153,13 +153,7 @@ fun UpdateScreen(
                     }
 
                     when (val state = updateCheckState) {
-                        UpdateCheckState.Idle -> {
-                            Text(
-                                text = "当前版本 v${BuildConfig.VERSION_NAME}（code ${BuildConfig.VERSION_CODE}），点击「检查更新」拉取最新 GitHub Release。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        UpdateCheckState.Idle -> Unit
                         UpdateCheckState.Checking -> Unit
                         is UpdateCheckState.UpToDate -> {
                             Surface(
@@ -238,7 +232,7 @@ fun UpdateScreen(
                         )
                     }
                     InfoRow("应用版本", "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                    InfoRow("Target SDK", "API 22（免 Shizuku 写入系统白名单）")
+                    InfoRow("Target SDK", "API 22")
                     HorizontalDivider()
                     InfoRow("设备型号", envInfo.deviceModel)
                     InfoRow("系统版本", "Android ${envInfo.androidVersion} (API ${envInfo.sdkInt})")
@@ -402,7 +396,7 @@ private fun ReleaseUpdateSection(
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Text(
-                                    text = "Android 14+ 若系统安装器提示版本过低拦截（因本应用使用 targetSdk 22 免 Shizuku），可通过 ADB 覆盖安装：",
+                                    text = "ADB 安装命令",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

@@ -104,12 +104,6 @@ fun SettingsScreen(
                         )
                     }
 
-                    Text(
-                        text = "后台自动探测间隔（网络切换时也会自动检测）",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-
                     val intervals = listOf(0 to "仅手动", 5 to "5 分钟", 15 to "15 分钟", 30 to "30 分钟")
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         intervals.forEach { (mins, text) ->
@@ -139,18 +133,11 @@ fun SettingsScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = "FCM 异常断连通知告警",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    text = "主端口 5228 握手失败或代理劫持时提醒",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            Text(
+                                text = "FCM 异常断连通知告警",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
                         }
                         Switch(
                             checked = settings.alertOnFcmFailure,
@@ -175,18 +162,11 @@ fun SettingsScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Apps, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = "MILLET 无限制白名单",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = "点击应用可直达系统详情设置「自启动」",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                            Text(
+                                text = "MILLET 无限制白名单",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                         FilledTonalButton(
                             onClick = {
@@ -203,7 +183,7 @@ fun SettingsScreen(
 
                     if (currentWhitelist.isEmpty()) {
                         Text(
-                            text = "当前白名单为空，点击下方按钮立即写入 Google Play 服务。",
+                            text = "白名单为空",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -334,29 +314,25 @@ fun SettingsScreen(
                     )
                     ShortcutRow(
                         icon = Icons.Rounded.Settings,
-                        title = "授予「修改系统设置」权限",
-                        subtitle = "免 Shizuku 读写 MILLET_NO_RESTRICT_APP 的必要权限",
+                        title = "修改系统设置权限",
                         onClick = { MilletGuardManager.openWriteSettingsPage(context) },
                     )
                     HorizontalDivider()
                     ShortcutRow(
                         icon = Icons.Rounded.RocketLaunch,
                         title = "本应用自启动与省电策略",
-                        subtitle = "建议将 FCM Guard 自身设为「自启动 + 省电无限制」",
                         onClick = { MilletGuardManager.openAppDetails(context, context.packageName) },
                     )
                     HorizontalDivider()
                     ShortcutRow(
                         icon = Icons.Rounded.Apps,
-                        title = "HyperOS 自启动管理列表",
-                        subtitle = "给 Muse、Telegram 等需收 FCM 通知的应用开启自启动",
+                        title = "HyperOS 自启动管理",
                         onClick = { MilletGuardManager.openHyperOsAutoStartSettings(context) },
                     )
                     HorizontalDivider()
                     ShortcutRow(
                         icon = Icons.Rounded.BatteryChargingFull,
                         title = "忽略本应用电池优化",
-                        subtitle = "避免 Doze 模式暂停后台监控服务",
                         onClick = { MilletGuardManager.requestIgnoreBatteryOptimizations(context) },
                     )
                 }
@@ -380,26 +356,23 @@ fun SettingsScreen(
 private fun ShortcutRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
     onClick: () -> Unit,
 ) {
     Row(
         modifier =
             Modifier.fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(vertical = 10.dp),
+                .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
         Icon(
             Icons.AutoMirrored.Rounded.OpenInNew,
             null,

@@ -167,7 +167,7 @@ fun DashboardScreen(
                         ),
                 ) {
                     Text(
-                        text = "暂无事件日志，开启守护或点击「检测 FCM」后将在此记录。",
+                        text = "暂无日志",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
@@ -203,22 +203,22 @@ private fun HeroStatusCard(
                     if (darkTheme) StatusPalette.WarningDark else StatusPalette.WarningLight,
                     Icons.Rounded.WarningAmber,
                     "需要「修改系统设置」权限",
-                    "授权后即可免 Shizuku 自动将 Google Play 服务保持在 HyperOS 无限制白名单中",
+                    null,
                 )
             !gmsProtected ->
                 Tuple5(
                     MaterialTheme.colorScheme.errorContainer,
                     MaterialTheme.colorScheme.error,
                     Icons.Rounded.GppMaybe,
-                    "GMS 当前未受白名单保护",
-                    "息屏后可能被 HyperOS 墓碑冻结，点击下方按钮立即写入 MILLET_NO_RESTRICT_APP",
+                    "GMS 未受白名单保护",
+                    null,
                 )
             probe?.overallHealth == OverallFcmHealth.ERROR ->
                 Tuple5(
                     MaterialTheme.colorScheme.errorContainer,
                     MaterialTheme.colorScheme.error,
                     Icons.Rounded.ErrorOutline,
-                    "GMS 已保护，但 FCM 网络异常",
+                    "FCM 网络异常",
                     probe.summaryText,
                 )
             probe?.overallHealth == OverallFcmHealth.WARNING ->
@@ -226,7 +226,7 @@ private fun HeroStatusCard(
                     if (darkTheme) StatusPalette.WarningContainerDark else StatusPalette.WarningContainerLight,
                     if (darkTheme) StatusPalette.WarningDark else StatusPalette.WarningLight,
                     Icons.Rounded.WarningAmber,
-                    "GMS 已保护 · 存在网络警告",
+                    "GMS 已保护 · 存在警告",
                     probe.summaryText,
                 )
             else ->
@@ -235,7 +235,9 @@ private fun HeroStatusCard(
                     if (darkTheme) StatusPalette.HealthyDark else StatusPalette.HealthyLight,
                     Icons.Rounded.GppGood,
                     "GMS 白名单守护正常",
-                    probe?.summaryText ?: "Google Play 服务已位于 MILLET_NO_RESTRICT_APP 白名单内",
+                    probe?.endpoints?.firstOrNull { it.isPrimary }?.let { ep ->
+                        if (ep.reachable) "mtalk.google.com:5228 · ${ep.latencyMs} ms" else null
+                    },
                 )
         }
 
@@ -268,12 +270,14 @@ private fun HeroStatusCard(
                         fontWeight = FontWeight.Bold,
                         color = accentColor,
                     )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        )
+                    }
                 }
             }
 
@@ -332,22 +336,37 @@ private fun GuardControlCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
                         text = "后台自动守护",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Text(
-                        text =
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color =
                             if (serviceRunning) {
-                                "实时监听 PowerKeeper 改写，自动补回 GMS"
+                                MaterialTheme.colorScheme.primaryContainer
                             } else {
-                                "服务未运行，系统改写白名单后不会自动恢复"
+                                MaterialTheme.colorScheme.surfaceVariant
                             },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    ) {
+                        Text(
+                            text = if (serviceRunning) "运行中" else "已停止",
+                            style = MaterialTheme.typography.labelSmall,
+                            color =
+                                if (serviceRunning) {
+                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
                 }
                 Switch(
                     checked = settings.autoGuardEnabled,
@@ -474,16 +493,13 @@ private fun FcmMonitorCard(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        Text(
-                            text =
-                                if (probe != null) {
-                                    "上次检测 ${formatShortTime(probe.timestampMs)} · ${probe.networkSummary}"
-                                } else {
-                                    "探测 mtalk.google.com TLS 连通性与代理劫持"
-                                },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        if (probe != null) {
+                            Text(
+                                text = "${formatShortTime(probe.timestampMs)} · ${probe.networkSummary}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
                 IconButton(onClick = onRefresh, enabled = !probing) {
@@ -524,7 +540,7 @@ private fun FcmMonitorCard(
 
             if (probe == null) {
                 Text(
-                    text = "正在等待首次 FCM 端口探测结果…",
+                    text = "正在探测…",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -559,15 +575,9 @@ private fun FcmMonitorCard(
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            text = "VPN 代理运行中",
+                            text = "VPN 代理",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
-                        )
-                    } else {
-                        Text(
-                            text = "系统内置诊断 (*#*#426#*#*)",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
