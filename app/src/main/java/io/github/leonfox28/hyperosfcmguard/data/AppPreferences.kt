@@ -30,17 +30,12 @@ class AppPreferences private constructor(context: Context) {
     val serviceRunning: StateFlow<Boolean> = _serviceRunning.asStateFlow()
 
     private fun loadSettings(): GuardSettings {
-        val savedPinned =
-            prefs.getStringSet(KEY_PINNED_PACKAGES, null)?.toMutableSet()
-                ?: mutableSetOf(GuardSettings.GMS_PACKAGE)
-        savedPinned.add(GuardSettings.GMS_PACKAGE)
         val savedRepo =
             prefs.getString(KEY_GITHUB_REPO, null)?.trim().orEmpty().ifEmpty {
                 BuildConfig.DEFAULT_GITHUB_REPO
             }
         return GuardSettings(
             autoGuardEnabled = prefs.getBoolean(KEY_AUTO_GUARD, true),
-            pinnedPackages = savedPinned,
             monitorIntervalMinutes = prefs.getInt(KEY_MONITOR_INTERVAL, 15),
             alertOnFcmFailure = prefs.getBoolean(KEY_ALERT_ON_FAILURE, true),
             autoHeartbeatEnabled = prefs.getBoolean(KEY_AUTO_HEARTBEAT, false),
@@ -103,15 +98,6 @@ class AppPreferences private constructor(context: Context) {
         val normalized = repo.trim().ifEmpty { BuildConfig.DEFAULT_GITHUB_REPO }
         prefs.edit().putString(KEY_GITHUB_REPO, normalized).apply()
         _settings.value = _settings.value.copy(githubRepo = normalized)
-    }
-
-    fun setPinnedPackage(packageName: String, pinned: Boolean) {
-        if (packageName == GuardSettings.GMS_PACKAGE) return
-        val updated = _settings.value.pinnedPackages.toMutableSet()
-        if (pinned) updated.add(packageName) else updated.remove(packageName)
-        updated.add(GuardSettings.GMS_PACKAGE)
-        prefs.edit().putStringSet(KEY_PINNED_PACKAGES, updated).apply()
-        _settings.value = _settings.value.copy(pinnedPackages = updated)
     }
 
     fun recordRepair(newRaw: String, timestampMs: Long = System.currentTimeMillis()) {
@@ -178,7 +164,6 @@ class AppPreferences private constructor(context: Context) {
     companion object {
         private const val PREFS_NAME = "hyperos_fcm_guard_prefs"
         private const val KEY_AUTO_GUARD = "auto_guard_enabled"
-        private const val KEY_PINNED_PACKAGES = "pinned_packages"
         private const val KEY_MONITOR_INTERVAL = "monitor_interval_minutes"
         private const val KEY_ALERT_ON_FAILURE = "alert_on_fcm_failure"
         private const val KEY_AUTO_HEARTBEAT = "auto_heartbeat_enabled"

@@ -21,7 +21,6 @@ class BootReceiver : BroadcastReceiver() {
 
         MilletGuardManager.ensureProtected(
             context = context,
-            requiredPackages = prefs.settings.value.pinnedPackages,
             reason = "开机/更新自启",
         )
         runCatching { GuardForegroundService.start(context) }

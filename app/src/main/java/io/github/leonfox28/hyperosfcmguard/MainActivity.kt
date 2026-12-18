@@ -77,8 +77,6 @@ private fun FcmGuardApp(viewModel: MainViewModel) {
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val currentWhitelist by viewModel.currentWhitelist.collectAsStateWithLifecycle()
     val rawWhitelist by viewModel.rawWhitelist.collectAsStateWithLifecycle()
-    val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
-    val loadingApps by viewModel.loadingApps.collectAsStateWithLifecycle()
     val serviceRunning by viewModel.serviceRunning.collectAsStateWithLifecycle()
     val latestProbe by viewModel.latestProbe.collectAsStateWithLifecycle()
     val probingFcm by viewModel.probingFcm.collectAsStateWithLifecycle()
@@ -90,12 +88,6 @@ private fun FcmGuardApp(viewModel: MainViewModel) {
     LaunchedEffect(Unit) {
         viewModel.snackbarMessages.collect { message ->
             snackbarHostState.showSnackbar(message)
-        }
-    }
-
-    LaunchedEffect(selectedTabIndex) {
-        if (currentTab == AppTab.SETTINGS) {
-            viewModel.loadInstalledAppsIfNeeded()
         }
     }
 
@@ -151,16 +143,9 @@ private fun FcmGuardApp(viewModel: MainViewModel) {
                         settings = settings,
                         currentWhitelist = currentWhitelist,
                         rawWhitelist = rawWhitelist,
-                        installedApps = installedApps,
-                        loadingApps = loadingApps,
-                        onRequestLoadApps = { viewModel.loadInstalledAppsIfNeeded() },
                         onSetIntervalMinutes = { viewModel.setMonitorIntervalMinutes(it) },
                         onSetAlertOnFailure = { viewModel.setAlertOnFcmFailure(it) },
                         onSetAutoHeartbeat = { viewModel.setAutoHeartbeatEnabled(it) },
-                        onTogglePinnedPackage = { pkg, pinned ->
-                            viewModel.togglePinnedPackage(pkg, pinned)
-                        },
-                        onRemoveFromWhitelist = { viewModel.removePackageFromWhitelist(it) },
                         onProtectNow = { viewModel.protectNow("设置页手动写入") },
                     )
                 AppTab.UPDATE ->

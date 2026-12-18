@@ -13,45 +13,32 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,7 +49,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.leonfox28.hyperosfcmguard.core.MilletGuardManager
 import io.github.leonfox28.hyperosfcmguard.data.GuardSettings
-import io.github.leonfox28.hyperosfcmguard.data.InstalledAppInfo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,42 +56,33 @@ fun SettingsScreen(
     settings: GuardSettings,
     currentWhitelist: List<String>,
     rawWhitelist: String,
-    installedApps: List<InstalledAppInfo>,
-    loadingApps: Boolean,
-    onRequestLoadApps: () -> Unit,
     onSetIntervalMinutes: (Int) -> Unit,
     onSetAlertOnFailure: (Boolean) -> Unit,
     onSetAutoHeartbeat: (Boolean) -> Unit,
-    onTogglePinnedPackage: (String, Boolean) -> Unit,
-    onRemoveFromWhitelist: (String) -> Unit,
     onProtectNow: () -> Unit,
 ) {
     val context = LocalContext.current
-    var showAppPicker by remember { mutableStateOf(false) }
 
     val orderedWhitelist =
-        remember(currentWhitelist, settings.pinnedPackages) {
+        remember(currentWhitelist) {
             currentWhitelist.sortedWith(
                 compareByDescending<String> { it == MilletGuardManager.GMS_PACKAGE }
-                    .thenByDescending { settings.pinnedPackages.contains(it) }
                     .thenBy { it }
             )
         }
 
     val labelLookup =
-        remember(orderedWhitelist, installedApps) {
-            val map = installedApps.associate { it.packageName to it.label }.toMutableMap()
+        remember(orderedWhitelist) {
             val pm = context.packageManager
-            orderedWhitelist.forEach { pkg ->
-                if (!map.containsKey(pkg)) {
+            buildMap {
+                orderedWhitelist.forEach { pkg ->
                     runCatching {
                         val info = pm.getApplicationInfo(pkg, 0)
                         val label = pm.getApplicationLabel(info).toString()
-                        if (label.isNotBlank()) map[pkg] = label
+                        if (label.isNotBlank()) put(pkg, label)
                     }
                 }
             }
-            map
         }
 
     LazyColumn(
@@ -221,30 +198,22 @@ fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(
+                        Icon(Icons.Rounded.Apps, null, tint = MaterialTheme.colorScheme.primary)
+                        Text(
+                            text = "无限制白名单",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(Icons.Rounded.Apps, null, tint = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "无限制白名单",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        FilledTonalButton(
-                            onClick = {
-                                onRequestLoadApps()
-                                showAppPicker = true
-                            },
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            Icon(Icons.Rounded.Add, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("添加", maxLines = 1, softWrap = false)
+                        )
+                        if (!orderedWhitelist.contains(MilletGuardManager.GMS_PACKAGE)) {
+                            FilledTonalButton(
+                                onClick = onProtectNow,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text("写入 GMS", maxLines = 1, softWrap = false)
+                            }
                         }
                     }
 
@@ -254,12 +223,10 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FilledTonalButton(onClick = onProtectNow) { Text("立即写入 GMS") }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             orderedWhitelist.forEach { pkg ->
                                 val isGms = pkg == MilletGuardManager.GMS_PACKAGE
-                                val isPinned = settings.pinnedPackages.contains(pkg)
                                 val displayName =
                                     when {
                                         isGms -> "Google Play 服务"
@@ -302,14 +269,14 @@ fun SettingsScreen(
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f, fill = false),
                                                 )
-                                                if (isPinned) {
+                                                if (isGms) {
                                                     Spacer(Modifier.width(6.dp))
                                                     Surface(
                                                         shape = RoundedCornerShape(6.dp),
                                                         color = MaterialTheme.colorScheme.secondaryContainer,
                                                     ) {
                                                         Text(
-                                                            text = if (isGms) "核心锁定" else "自动守护",
+                                                            text = "核心守护",
                                                             style = MaterialTheme.typography.labelSmall,
                                                             maxLines = 1,
                                                             softWrap = false,
@@ -335,15 +302,12 @@ fun SettingsScreen(
                                                 )
                                             }
                                         }
-                                        if (!isGms) {
-                                            IconButton(onClick = { onRemoveFromWhitelist(pkg) }) {
-                                                Icon(
-                                                    Icons.Rounded.DeleteOutline,
-                                                    contentDescription = "从白名单移出",
-                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                )
-                                            }
-                                        }
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.OpenInNew,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(16.dp),
+                                        )
                                     }
                                 }
                             }
@@ -358,7 +322,7 @@ fun SettingsScreen(
                         ) {
                             Column(modifier = Modifier.padding(10.dp)) {
                                 Text(
-                                    text = "原始键值 Settings.System.MILLET_NO_RESTRICT_APP",
+                                    text = "Settings.System.MILLET_NO_RESTRICT_APP",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -413,15 +377,6 @@ fun SettingsScreen(
 
         item { Spacer(Modifier.height(12.dp)) }
     }
-
-    if (showAppPicker) {
-        AppPickerDialog(
-            apps = installedApps,
-            loading = loadingApps,
-            onTogglePinned = onTogglePinnedPackage,
-            onDismiss = { showAppPicker = false },
-        )
-    }
 }
 
 @Composable
@@ -452,90 +407,4 @@ private fun ShortcutRow(
             modifier = Modifier.size(18.dp),
         )
     }
-}
-
-@Composable
-private fun AppPickerDialog(
-    apps: List<InstalledAppInfo>,
-    loading: Boolean,
-    onTogglePinned: (String, Boolean) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var query by remember { mutableStateOf("") }
-    val filtered =
-        remember(apps, query) {
-            if (query.isBlank()) apps
-            else {
-                val q = query.trim().lowercase()
-                apps.filter {
-                    it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
-                }
-            }
-        }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("选择自动守护应用") },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth().height(420.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    placeholder = { Text("搜索应用名或包名") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(10.dp))
-                if (loading) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                        horizontalArrangement = Arrangement.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                } else {
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(filtered, key = { it.packageName }) { app ->
-                            val isGms = app.packageName == MilletGuardManager.GMS_PACKAGE
-                            Row(
-                                modifier =
-                                    Modifier.fillMaxWidth()
-                                        .clickable(enabled = !isGms) {
-                                            onTogglePinned(app.packageName, !app.isPinnedByGuard)
-                                        }
-                                        .padding(vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = app.isPinnedByGuard,
-                                    enabled = !isGms,
-                                    onCheckedChange = { checked ->
-                                        onTogglePinned(app.packageName, checked)
-                                    },
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = app.label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = app.packageName,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontFamily = FontFamily.Monospace,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
-    )
 }

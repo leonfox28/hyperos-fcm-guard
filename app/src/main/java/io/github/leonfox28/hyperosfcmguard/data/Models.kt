@@ -18,7 +18,6 @@ data class GuardEvent(
 
 data class GuardSettings(
     val autoGuardEnabled: Boolean = true,
-    val pinnedPackages: Set<String> = setOf(GMS_PACKAGE),
     val monitorIntervalMinutes: Int = 15,
     val alertOnFcmFailure: Boolean = true,
     val autoHeartbeatEnabled: Boolean = false,
@@ -86,14 +85,6 @@ data class SystemEnvInfo(
     val gmsVersionName: String?,
     val hasWriteSettings: Boolean,
     val ignoringBatteryOptimizations: Boolean,
-)
-
-data class InstalledAppInfo(
-    val packageName: String,
-    val label: String,
-    val isSystemApp: Boolean,
-    val inSystemWhitelist: Boolean,
-    val isPinnedByGuard: Boolean,
 )
 
 sealed interface RepairResult {

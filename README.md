@@ -5,7 +5,7 @@
 ## 核心功能
 
 1. **自动守护 `MILLET_NO_RESTRICT_APP`（免 Root / 免 Shizuku）**
-   - 通过 `targetSdk = 22` + 普通「修改系统设置（`WRITE_SETTINGS`）」权限，自动将 Google Play 服务（`com.google.android.gms`）及用户自选应用维持在 HyperOS 底层无限制白名单 `Settings.System.MILLET_NO_RESTRICT_APP` 中。
+   - 通过 `targetSdk = 22` + 普通「修改系统设置（`WRITE_SETTINGS`）」权限，自动将 Google Play 服务（`com.google.android.gms`）维持在 HyperOS 底层无限制白名单 `Settings.System.MILLET_NO_RESTRICT_APP` 中，不申请读取应用列表权限。
    - 后台前台服务内置 `ContentObserver`，当系统 `PowerKeeper` 重写白名单时自动补回，并保留原有白名单应用不误删。
    - 支持开机自启恢复守护，记录完整修复次数与事件日志。
 

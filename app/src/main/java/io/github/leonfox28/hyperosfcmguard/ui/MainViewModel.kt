@@ -12,7 +12,6 @@ import io.github.leonfox28.hyperosfcmguard.data.FcmProbeReport
 import io.github.leonfox28.hyperosfcmguard.data.GuardEvent
 import io.github.leonfox28.hyperosfcmguard.data.GuardSettings
 import io.github.leonfox28.hyperosfcmguard.data.GuardStats
-import io.github.leonfox28.hyperosfcmguard.data.InstalledAppInfo
 import io.github.leonfox28.hyperosfcmguard.data.ReleaseInfo
 import io.github.leonfox28.hyperosfcmguard.data.RepairResult
 import io.github.leonfox28.hyperosfcmguard.data.SystemEnvInfo
@@ -49,12 +48,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _rawWhitelist = MutableStateFlow("")
     val rawWhitelist: StateFlow<String> = _rawWhitelist.asStateFlow()
 
-    private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
-    val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
-
-    private val _loadingApps = MutableStateFlow(false)
-    val loadingApps: StateFlow<Boolean> = _loadingApps.asStateFlow()
-
     private val _probingFcm = MutableStateFlow(false)
     val probingFcm: StateFlow<Boolean> = _probingFcm.asStateFlow()
 
@@ -89,33 +82,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun loadInstalledAppsIfNeeded(force: Boolean = false) {
-        if (!force && _installedApps.value.isNotEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            _loadingApps.value = true
-            try {
-                val pinned = prefs.settings.value.pinnedPackages
-                _installedApps.value = MilletGuardManager.loadInstalledApps(appContext, pinned)
-            } finally {
-                _loadingApps.value = false
-            }
-        }
-    }
-
     fun protectNow(reason: String = "用户手动触发") {
         viewModelScope.launch(Dispatchers.IO) {
             val result =
                 MilletGuardManager.ensureProtected(
                     context = appContext,
-                    requiredPackages = prefs.settings.value.pinnedPackages,
                     reason = reason,
                 )
             refreshSystemSnapshot()
-            if (_installedApps.value.isNotEmpty()) loadInstalledAppsIfNeeded(force = true)
 
             val toast =
                 when (result) {
-                    RepairResult.AlreadyProtected -> "GMS 及已选应用均已在白名单中"
+                    RepairResult.AlreadyProtected -> "Google Play 服务已在白名单中"
                     is RepairResult.Repaired -> "已写入白名单：${result.addedPackages.joinToString(", ")}"
                     is RepairResult.PermissionMissing -> "请先授予「修改系统设置」权限"
                     is RepairResult.Failed -> "写入失败：${result.message}"
@@ -169,37 +147,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 _snackbarMessages.tryEmit("发送心跳失败：${it.message}")
             }
-    }
-
-    fun togglePinnedPackage(packageName: String, pinned: Boolean) {
-        if (packageName == GuardSettings.GMS_PACKAGE) return
-        prefs.setPinnedPackage(packageName, pinned)
-        viewModelScope.launch(Dispatchers.IO) {
-            if (pinned) {
-                MilletGuardManager.ensureProtected(
-                    context = appContext,
-                    requiredPackages = prefs.settings.value.pinnedPackages,
-                    reason = "添加自定义守护应用",
-                )
-            }
-            refreshSystemSnapshot()
-            loadInstalledAppsIfNeeded(force = true)
-        }
-    }
-
-    fun removePackageFromWhitelist(packageName: String) {
-        if (packageName == GuardSettings.GMS_PACKAGE) {
-            _snackbarMessages.tryEmit("Google Play 服务为核心保护对象，不支持移除")
-            return
-        }
-        prefs.setPinnedPackage(packageName, false)
-        viewModelScope.launch(Dispatchers.IO) {
-            val res = MilletGuardManager.removeFromSystemWhitelist(appContext, packageName)
-            refreshSystemSnapshot()
-            loadInstalledAppsIfNeeded(force = true)
-            res.onSuccess { _snackbarMessages.tryEmit("已从白名单移出 $packageName") }
-                .onFailure { _snackbarMessages.tryEmit("移出失败：${it.message}") }
-        }
     }
 
     fun runFcmProbeNow() {

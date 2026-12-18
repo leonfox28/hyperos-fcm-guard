@@ -4,15 +4,12 @@ import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import io.github.leonfox28.hyperosfcmguard.data.AppPreferences
 import io.github.leonfox28.hyperosfcmguard.data.EventLevel
-import io.github.leonfox28.hyperosfcmguard.data.InstalledAppInfo
 import io.github.leonfox28.hyperosfcmguard.data.RepairResult
 import io.github.leonfox28.hyperosfcmguard.data.SystemEnvInfo
 
@@ -42,7 +39,6 @@ object MilletGuardManager {
 
     fun ensureProtected(
         context: Context,
-        requiredPackages: Collection<String>,
         reason: String,
     ): RepairResult {
         val prefs = AppPreferences.get(context)
@@ -52,7 +48,7 @@ object MilletGuardManager {
         val outcome =
             MilletWhitelistLogic.mergeRequiredPackages(
                 raw = rawBefore,
-                requiredPackages = requiredPackages,
+                requiredPackages = listOf(GMS_PACKAGE),
                 ensureGms = true,
             )
 
@@ -97,24 +93,6 @@ object MilletGuardManager {
         }
     }
 
-    fun removeFromSystemWhitelist(context: Context, packageName: String): Result<String> {
-        if (!hasWriteSettingsPermission(context)) {
-            return Result.failure(IllegalStateException("缺少「修改系统设置」权限"))
-        }
-        return runCatching {
-            val raw = readRawWhitelist(context)
-            val updated = MilletWhitelistLogic.removePackage(raw, packageName)
-            val ok = Settings.System.putString(context.contentResolver, SETTING_KEY, updated)
-            if (!ok) error("Settings.System.putString 返回 false")
-            val verified = readRawWhitelist(context)
-            AppPreferences.get(context).apply {
-                updateObservedRaw(verified)
-                addEvent(EventLevel.INFO, "从白名单移出应用", "已移出 $packageName")
-            }
-            verified
-        }
-    }
-
     fun collectSystemEnvInfo(context: Context): SystemEnvInfo {
         val pm = context.packageManager
         val gmsInfo =
@@ -133,46 +111,6 @@ object MilletGuardManager {
             hasWriteSettings = hasWriteSettingsPermission(context),
             ignoringBatteryOptimizations = isIgnoringBatteryOptimizations(context),
         )
-    }
-
-    fun loadInstalledApps(context: Context, pinnedPackages: Set<String>): List<InstalledAppInfo> {
-        val pm = context.packageManager
-        val systemWhitelist = readWhitelistPackages(context).toSet()
-        val installed =
-            runCatching { pm.getInstalledApplications(PackageManager.GET_META_DATA) }
-                .getOrDefault(emptyList())
-
-        val items =
-            installed
-                .mapNotNull { app ->
-                    val pkg = app.packageName ?: return@mapNotNull null
-                    val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                    val isLaunchable = pm.getLaunchIntentForPackage(pkg) != null
-                    val include =
-                        pkg == GMS_PACKAGE ||
-                            systemWhitelist.contains(pkg) ||
-                            pinnedPackages.contains(pkg) ||
-                            !isSystem ||
-                            isLaunchable
-                    if (!include) return@mapNotNull null
-                    val label =
-                        runCatching { pm.getApplicationLabel(app).toString() }.getOrDefault(pkg)
-                    InstalledAppInfo(
-                        packageName = pkg,
-                        label = label,
-                        isSystemApp = isSystem,
-                        inSystemWhitelist = systemWhitelist.contains(pkg),
-                        isPinnedByGuard = pinnedPackages.contains(pkg),
-                    )
-                }
-                .sortedWith(
-                    compareByDescending<InstalledAppInfo> { it.packageName == GMS_PACKAGE }
-                        .thenByDescending { it.isPinnedByGuard }
-                        .thenByDescending { it.inSystemWhitelist }
-                        .thenBy { it.label.lowercase() }
-                )
-
-        return items
     }
 
     @SuppressLint("PrivateApi")

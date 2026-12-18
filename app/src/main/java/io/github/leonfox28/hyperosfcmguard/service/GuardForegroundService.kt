@@ -209,10 +209,8 @@ class GuardForegroundService : Service() {
 
     private fun triggerRepair(reason: String) {
         serviceScope.launch {
-            val required = prefs.settings.value.pinnedPackages
             MilletGuardManager.ensureProtected(
                 context = this@GuardForegroundService,
-                requiredPackages = required,
                 reason = reason,
             )
             refreshStatusNotification()
