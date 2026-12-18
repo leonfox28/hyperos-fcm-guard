@@ -44,6 +44,7 @@ class GuardForegroundService : Service() {
     private var settingsObserver: ContentObserver? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var periodicJob: Job? = null
+    private var heartbeatJob: Job? = null
     private var debouncedRepairJob: Job? = null
     private var debouncedProbeJob: Job? = null
     private var lastAlertState: OverallFcmHealth = OverallFcmHealth.UNKNOWN
@@ -145,13 +146,51 @@ class GuardForegroundService : Service() {
     private fun observeSettingsForSchedule() {
         serviceScope.launch {
             var lastInterval = -1
+            var lastHeartbeat: Boolean? = null
             prefs.settings.collect { settings ->
-                if (settings.monitorIntervalMinutes != lastInterval) {
+                val intervalChanged = settings.monitorIntervalMinutes != lastInterval
+                val heartbeatChanged = settings.autoHeartbeatEnabled != lastHeartbeat
+                if (intervalChanged) {
                     lastInterval = settings.monitorIntervalMinutes
                     restartPeriodicMonitor(lastInterval)
                 }
+                if (heartbeatChanged || intervalChanged) {
+                    lastHeartbeat = settings.autoHeartbeatEnabled
+                    restartHeartbeatLoop(
+                        enabled = settings.autoHeartbeatEnabled,
+                        intervalMinutes = settings.monitorIntervalMinutes,
+                    )
+                }
             }
         }
+    }
+
+    private fun restartHeartbeatLoop(enabled: Boolean, intervalMinutes: Int) {
+        heartbeatJob?.cancel()
+        if (!enabled) return
+        val effectiveMinutes = if (intervalMinutes > 0) intervalMinutes else 10
+        heartbeatJob =
+            serviceScope.launch {
+                val intervalMs = effectiveMinutes * 60_000L
+                while (isActive) {
+                    delay(intervalMs)
+                    FcmMonitor.triggerGmsHeartbeat(this@GuardForegroundService)
+                        .onSuccess {
+                            prefs.addEvent(
+                                EventLevel.INFO,
+                                "定时触发 FCM 心跳",
+                                "已发送 MCS_HEARTBEAT（间隔 ${effectiveMinutes} 分钟）",
+                            )
+                        }
+                        .onFailure {
+                            prefs.addEvent(
+                                EventLevel.WARNING,
+                                "定时心跳发送失败",
+                                it.message ?: it.javaClass.simpleName,
+                            )
+                        }
+                }
+            }
     }
 
     private fun restartPeriodicMonitor(intervalMinutes: Int) {

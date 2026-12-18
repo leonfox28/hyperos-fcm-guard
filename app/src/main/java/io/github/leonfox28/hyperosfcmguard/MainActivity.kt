@@ -143,6 +143,7 @@ private fun FcmGuardApp(viewModel: MainViewModel) {
                         onProtectNow = { viewModel.protectNow() },
                         onToggleAutoGuard = { viewModel.setAutoGuardEnabled(it) },
                         onRunFcmProbe = { viewModel.runFcmProbeNow() },
+                        onTriggerHeartbeat = { viewModel.triggerHeartbeatNow() },
                         onClearLogs = { viewModel.clearLogs() },
                     )
                 AppTab.SETTINGS ->
@@ -155,6 +156,7 @@ private fun FcmGuardApp(viewModel: MainViewModel) {
                         onRequestLoadApps = { viewModel.loadInstalledAppsIfNeeded() },
                         onSetIntervalMinutes = { viewModel.setMonitorIntervalMinutes(it) },
                         onSetAlertOnFailure = { viewModel.setAlertOnFcmFailure(it) },
+                        onSetAutoHeartbeat = { viewModel.setAutoHeartbeatEnabled(it) },
                         onTogglePinnedPackage = { pkg, pinned ->
                             viewModel.togglePinnedPackage(pkg, pinned)
                         },

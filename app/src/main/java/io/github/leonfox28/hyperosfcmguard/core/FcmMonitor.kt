@@ -1,6 +1,7 @@
 package io.github.leonfox28.hyperosfcmguard.core
 
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -28,6 +29,21 @@ object FcmMonitor {
 
     private const val CONNECT_TIMEOUT_MS = 8000
     private const val SO_TIMEOUT_MS = 8000
+    const val ACTION_MCS_HEARTBEAT = "com.google.android.intent.action.MCS_HEARTBEAT"
+
+    /**
+     * Broadcasts `MCS_HEARTBEAT` directly to Google Play Services, prompting `GcmService` to send
+     * a live heartbeat ping on the active MCS/FCM TCP socket (which also exposes and recovers
+     * zombie half-open sockets).
+     */
+    fun triggerGmsHeartbeat(context: Context): Result<Unit> =
+        runCatching {
+            val intent =
+                Intent(ACTION_MCS_HEARTBEAT).apply {
+                    setPackage(MilletGuardManager.GMS_PACKAGE)
+                }
+            context.sendBroadcast(intent)
+        }
 
     private data class EndpointSpec(
         val host: String,

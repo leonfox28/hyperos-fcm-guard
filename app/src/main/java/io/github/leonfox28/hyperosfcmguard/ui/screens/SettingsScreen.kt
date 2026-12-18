@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.RocketLaunch
@@ -74,6 +75,7 @@ fun SettingsScreen(
     onRequestLoadApps: () -> Unit,
     onSetIntervalMinutes: (Int) -> Unit,
     onSetAlertOnFailure: (Boolean) -> Unit,
+    onSetAutoHeartbeat: (Boolean) -> Unit,
     onTogglePinnedPackage: (String, Boolean) -> Unit,
     onRemoveFromWhitelist: (String) -> Unit,
     onProtectNow: () -> Unit,
@@ -172,6 +174,36 @@ fun SettingsScreen(
                         Switch(
                             checked = settings.alertOnFcmFailure,
                             onCheckedChange = onSetAlertOnFailure,
+                        )
+                    }
+
+                    HorizontalDivider()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Rounded.MonitorHeart,
+                                null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "定时触发 FCM 心跳",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                        Switch(
+                            checked = settings.autoHeartbeatEnabled,
+                            onCheckedChange = onSetAutoHeartbeat,
                         )
                     }
                 }

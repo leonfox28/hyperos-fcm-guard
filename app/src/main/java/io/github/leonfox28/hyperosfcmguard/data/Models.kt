@@ -21,6 +21,7 @@ data class GuardSettings(
     val pinnedPackages: Set<String> = setOf(GMS_PACKAGE),
     val monitorIntervalMinutes: Int = 15,
     val alertOnFcmFailure: Boolean = true,
+    val autoHeartbeatEnabled: Boolean = false,
     val githubRepo: String = "",
 ) {
     companion object {

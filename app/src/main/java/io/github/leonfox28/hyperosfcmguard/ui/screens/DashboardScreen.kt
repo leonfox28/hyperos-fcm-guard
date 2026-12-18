@@ -20,18 +20,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.GppMaybe
+import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material.icons.rounded.NetworkCheck
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -86,6 +86,7 @@ fun DashboardScreen(
     onProtectNow: () -> Unit,
     onToggleAutoGuard: (Boolean) -> Unit,
     onRunFcmProbe: () -> Unit,
+    onTriggerHeartbeat: () -> Unit,
     onClearLogs: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -131,6 +132,7 @@ fun DashboardScreen(
                 probing = probingFcm,
                 darkTheme = darkTheme,
                 onRefresh = onRunFcmProbe,
+                onTriggerHeartbeat = onTriggerHeartbeat,
                 onOpenDiagnostics = { MilletGuardManager.openFcmDiagnostics(context) },
             )
         }
@@ -480,6 +482,7 @@ private fun FcmMonitorCard(
     probing: Boolean,
     darkTheme: Boolean,
     onRefresh: () -> Unit,
+    onTriggerHeartbeat: () -> Unit,
     onOpenDiagnostics: () -> Unit,
 ) {
     ElevatedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
@@ -578,30 +581,24 @@ private fun FcmMonitorCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (probe?.vpnActive == true) {
-                        Icon(
-                            imageVector = Icons.Rounded.VpnKey,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = "VPN 代理",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
+                FilledTonalButton(
+                    onClick = onTriggerHeartbeat,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(Icons.Rounded.MonitorHeart, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("触发心跳", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                 }
                 FilledTonalButton(
                     onClick = onOpenDiagnostics,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.weight(1f),
                 ) {
-                    Text("FCM 官方诊断", style = MaterialTheme.typography.labelLarge)
+                    Text("FCM 诊断", style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
                     Spacer(Modifier.width(4.dp))
                     Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(16.dp))
                 }

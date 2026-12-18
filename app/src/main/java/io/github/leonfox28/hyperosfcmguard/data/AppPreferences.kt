@@ -43,6 +43,7 @@ class AppPreferences private constructor(context: Context) {
             pinnedPackages = savedPinned,
             monitorIntervalMinutes = prefs.getInt(KEY_MONITOR_INTERVAL, 15),
             alertOnFcmFailure = prefs.getBoolean(KEY_ALERT_ON_FAILURE, true),
+            autoHeartbeatEnabled = prefs.getBoolean(KEY_AUTO_HEARTBEAT, false),
             githubRepo = savedRepo,
         )
     }
@@ -91,6 +92,11 @@ class AppPreferences private constructor(context: Context) {
     fun setAlertOnFcmFailure(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_ALERT_ON_FAILURE, enabled).apply()
         _settings.value = _settings.value.copy(alertOnFcmFailure = enabled)
+    }
+
+    fun setAutoHeartbeatEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AUTO_HEARTBEAT, enabled).apply()
+        _settings.value = _settings.value.copy(autoHeartbeatEnabled = enabled)
     }
 
     fun setGithubRepo(repo: String) {
@@ -175,6 +181,7 @@ class AppPreferences private constructor(context: Context) {
         private const val KEY_PINNED_PACKAGES = "pinned_packages"
         private const val KEY_MONITOR_INTERVAL = "monitor_interval_minutes"
         private const val KEY_ALERT_ON_FAILURE = "alert_on_fcm_failure"
+        private const val KEY_AUTO_HEARTBEAT = "auto_heartbeat_enabled"
         private const val KEY_GITHUB_REPO = "github_repo"
         private const val KEY_REPAIR_COUNT = "repair_count"
         private const val KEY_LAST_REPAIR_TIME = "last_repair_time"

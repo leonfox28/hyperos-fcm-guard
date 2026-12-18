@@ -146,6 +146,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.setAlertOnFcmFailure(enabled)
     }
 
+    fun setAutoHeartbeatEnabled(enabled: Boolean) {
+        prefs.setAutoHeartbeatEnabled(enabled)
+        if (enabled) {
+            triggerHeartbeatNow(source = "开启定时心跳")
+        } else {
+            _snackbarMessages.tryEmit("已关闭定时 FCM 心跳")
+        }
+    }
+
+    fun triggerHeartbeatNow(source: String = "手动触发") {
+        FcmMonitor.triggerGmsHeartbeat(appContext)
+            .onSuccess {
+                prefs.addEvent(EventLevel.SUCCESS, "已触发 FCM 心跳", "已向 GMS 发送 MCS_HEARTBEAT（$source）")
+                _snackbarMessages.tryEmit("已发送 FCM 心跳信号")
+            }
+            .onFailure {
+                prefs.addEvent(
+                    EventLevel.ERROR,
+                    "触发 FCM 心跳失败",
+                    it.message ?: it.javaClass.simpleName,
+                )
+                _snackbarMessages.tryEmit("发送心跳失败：${it.message}")
+            }
+    }
+
     fun togglePinnedPackage(packageName: String, pinned: Boolean) {
         if (packageName == GuardSettings.GMS_PACKAGE) return
         prefs.setPinnedPackage(packageName, pinned)
