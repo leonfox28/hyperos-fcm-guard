@@ -54,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.leonfox28.hyperosfcmguard.BuildConfig
 import io.github.leonfox28.hyperosfcmguard.data.DownloadState
@@ -95,24 +97,31 @@ fun UpdateScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Icon(
                                 Icons.Rounded.SystemUpdate,
                                 null,
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                             Spacer(Modifier.width(8.dp))
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "GitHub 应用内更新",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = settings.githubRepo,
                                     style = MaterialTheme.typography.bodySmall,
                                     fontFamily = FontFamily.Monospace,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -242,7 +251,9 @@ fun UpdateScreen(
                         when {
                             !envInfo.gmsInstalled -> "未安装"
                             !envInfo.gmsEnabled -> "已停用"
-                            else -> envInfo.gmsVersionName ?: "已安装"
+                            else ->
+                                envInfo.gmsVersionName?.substringBefore(" (")?.trim()
+                                    ?: "已安装"
                         },
                     )
                 }
@@ -332,11 +343,9 @@ private fun ReleaseUpdateSection(
                         Icon(Icons.Rounded.CloudDownload, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            if (release.apkDownloadUrl != null) {
-                                "应用内下载 APK (${release.apkName ?: "release.apk"})"
-                            } else {
-                                "该 Release 无 APK 附件"
-                            }
+                            text = if (release.apkDownloadUrl != null) "下载更新 APK" else "该 Release 无 APK 附件",
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -425,19 +434,26 @@ private fun ReleaseUpdateSection(
 @Composable
 private fun InfoRow(label: String, value: String) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
         )
         Spacer(Modifier.width(12.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
     }
 }

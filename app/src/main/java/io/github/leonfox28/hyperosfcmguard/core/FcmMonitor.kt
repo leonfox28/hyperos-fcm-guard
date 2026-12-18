@@ -26,8 +26,8 @@ import kotlinx.coroutines.withContext
 
 object FcmMonitor {
 
-    private const val CONNECT_TIMEOUT_MS = 4500
-    private const val SO_TIMEOUT_MS = 4500
+    private const val CONNECT_TIMEOUT_MS = 8000
+    private const val SO_TIMEOUT_MS = 8000
 
     private data class EndpointSpec(
         val host: String,
@@ -72,7 +72,17 @@ object FcmMonitor {
 
             val (endpointResults, hijackResult) =
                 coroutineScope {
-                    val probeJobs = ENDPOINTS.map { spec -> async { probeEndpoint(spec) } }
+                    val probeJobs =
+                        ENDPOINTS.map { spec ->
+                            async {
+                                val first = probeEndpoint(spec)
+                                if (!first.reachable && spec.isPrimary) {
+                                    probeEndpoint(spec)
+                                } else {
+                                    first
+                                }
+                            }
+                        }
                     val hijackJob = async { checkHttpHijack("mtalk.google.com") }
                     probeJobs.awaitAll() to hijackJob.await()
                 }

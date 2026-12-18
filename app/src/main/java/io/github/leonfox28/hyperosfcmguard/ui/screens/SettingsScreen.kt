@@ -3,8 +3,6 @@ package io.github.leonfox28.hyperosfcmguard.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,13 +32,16 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -62,7 +63,7 @@ import io.github.leonfox28.hyperosfcmguard.core.MilletGuardManager
 import io.github.leonfox28.hyperosfcmguard.data.GuardSettings
 import io.github.leonfox28.hyperosfcmguard.data.InstalledAppInfo
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     settings: GuardSettings,
@@ -80,8 +81,30 @@ fun SettingsScreen(
     val context = LocalContext.current
     var showAppPicker by remember { mutableStateOf(false) }
 
+    val orderedWhitelist =
+        remember(currentWhitelist, settings.pinnedPackages) {
+            currentWhitelist.sortedWith(
+                compareByDescending<String> { it == MilletGuardManager.GMS_PACKAGE }
+                    .thenByDescending { settings.pinnedPackages.contains(it) }
+                    .thenBy { it }
+            )
+        }
+
     val labelLookup =
-        remember(installedApps) { installedApps.associate { it.packageName to it.label } }
+        remember(orderedWhitelist, installedApps) {
+            val map = installedApps.associate { it.packageName to it.label }.toMutableMap()
+            val pm = context.packageManager
+            orderedWhitelist.forEach { pkg ->
+                if (!map.containsKey(pkg)) {
+                    runCatching {
+                        val info = pm.getApplicationInfo(pkg, 0)
+                        val label = pm.getApplicationLabel(info).toString()
+                        if (label.isNotBlank()) map[pkg] = label
+                    }
+                }
+            }
+            map
+        }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -104,14 +127,21 @@ fun SettingsScreen(
                         )
                     }
 
-                    val intervals = listOf(0 to "仅手动", 5 to "5 分钟", 15 to "15 分钟", 30 to "30 分钟")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        intervals.forEach { (mins, text) ->
-                            FilterChip(
+                    val intervals = listOf(0 to "手动", 5 to "5分", 15 to "15分", 30 to "30分")
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        intervals.forEachIndexed { index, (mins, text) ->
+                            SegmentedButton(
                                 selected = settings.monitorIntervalMinutes == mins,
                                 onClick = { onSetIntervalMinutes(mins) },
-                                label = { Text(text) },
-                            )
+                                shape =
+                                    SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = intervals.size,
+                                    ),
+                                icon = {},
+                            ) {
+                                Text(text, maxLines = 1, softWrap = false)
+                            }
                         }
                     }
 
@@ -157,15 +187,20 @@ fun SettingsScreen(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Icon(Icons.Rounded.Apps, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "MILLET 无限制白名单",
+                                text = "无限制白名单",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                         FilledTonalButton(
@@ -177,11 +212,11 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Add, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("守护应用")
+                            Text("添加", maxLines = 1, softWrap = false)
                         }
                     }
 
-                    if (currentWhitelist.isEmpty()) {
+                    if (orderedWhitelist.isEmpty()) {
                         Text(
                             text = "白名单为空",
                             style = MaterialTheme.typography.bodyMedium,
@@ -190,7 +225,7 @@ fun SettingsScreen(
                         FilledTonalButton(onClick = onProtectNow) { Text("立即写入 GMS") }
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            currentWhitelist.forEach { pkg ->
+                            orderedWhitelist.forEach { pkg ->
                                 val isGms = pkg == MilletGuardManager.GMS_PACKAGE
                                 val isPinned = settings.pinnedPackages.contains(pkg)
                                 val displayName =
@@ -233,6 +268,7 @@ fun SettingsScreen(
                                                     fontWeight = FontWeight.Medium,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f, fill = false),
                                                 )
                                                 if (isPinned) {
                                                     Spacer(Modifier.width(6.dp))
@@ -243,6 +279,8 @@ fun SettingsScreen(
                                                         Text(
                                                             text = if (isGms) "核心锁定" else "自动守护",
                                                             style = MaterialTheme.typography.labelSmall,
+                                                            maxLines = 1,
+                                                            softWrap = false,
                                                             color =
                                                                 MaterialTheme.colorScheme.onSecondaryContainer,
                                                             modifier =
@@ -254,14 +292,16 @@ fun SettingsScreen(
                                                     }
                                                 }
                                             }
-                                            Text(
-                                                text = pkg,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontFamily = FontFamily.Monospace,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                            )
+                                            if (displayName != pkg) {
+                                                Text(
+                                                    text = pkg,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
                                         }
                                         if (!isGms) {
                                             IconButton(onClick = { onRemoveFromWhitelist(pkg) }) {

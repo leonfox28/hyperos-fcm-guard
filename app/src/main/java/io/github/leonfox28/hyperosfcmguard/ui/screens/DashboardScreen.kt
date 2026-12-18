@@ -1,9 +1,12 @@
 package io.github.leonfox28.hyperosfcmguard.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -285,21 +289,32 @@ private fun HeroStatusCard(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!hasWritePermission) {
-                    Button(onClick = onGrantPermission, modifier = Modifier.weight(1f)) {
+                    Button(
+                        onClick = onGrantPermission,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
                         Icon(Icons.Rounded.Security, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("去授予权限")
+                        Text("授予权限", maxLines = 1, softWrap = false)
                     }
                 } else {
-                    Button(onClick = onProtectNow, modifier = Modifier.weight(1f)) {
+                    Button(
+                        onClick = onProtectNow,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
                         Icon(Icons.Rounded.Shield, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (gmsProtected) "重新校验保护" else "立即保护 GMS")
+                        Text(if (gmsProtected) "校验保护" else "保护 GMS", maxLines = 1, softWrap = false)
                     }
                 }
                 OutlinedButton(
                     onClick = onRefreshProbe,
                     enabled = !probing,
+                    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = accentColor),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                     modifier = Modifier.weight(1f),
                 ) {
                     if (probing) {
@@ -311,13 +326,14 @@ private fun HeroStatusCard(
                         Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                     }
                     Spacer(Modifier.width(6.dp))
-                    Text(if (probing) "探测中..." else "检测 FCM")
+                    Text(if (probing) "探测中" else "检测 FCM", maxLines = 1, softWrap = false)
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GuardControlCard(
     envInfo: SystemEnvInfo,
@@ -399,14 +415,19 @@ private fun GuardControlCard(
                 )
             }
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 AssistChip(
                     onClick = onOpenWriteSettings,
                     label = {
-                        Text(if (envInfo.hasWriteSettings) "修改系统设置: 已允许" else "修改系统设置: 未授权")
+                        Text(
+                            text = if (envInfo.hasWriteSettings) "系统设置已授权" else "授予系统设置权限",
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     },
                     leadingIcon = {
                         Icon(
@@ -422,7 +443,10 @@ private fun GuardControlCard(
                     onClick = onRequestBatteryIgnore,
                     label = {
                         Text(
-                            if (envInfo.ignoringBatteryOptimizations) "电池优化: 已忽略" else "忽略电池优化"
+                            text =
+                                if (envInfo.ignoringBatteryOptimizations) "电池优化已忽略" else "忽略电池优化",
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     },
                     leadingIcon = {
@@ -480,24 +504,31 @@ private fun FcmMonitorCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.NetworkCheck,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(Modifier.width(8.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "FCM 通道实时监控",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         if (probe != null) {
                             Text(
                                 text = "${formatShortTime(probe.timestampMs)} · ${probe.networkSummary}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -626,6 +657,9 @@ private fun EndpointStatusRow(ep: FcmEndpointResult, darkTheme: Boolean) {
                         text = ep.label,
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = if (ep.isPrimary) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                     if (ep.isFakeIp) {
                         Spacer(Modifier.width(6.dp))
@@ -636,6 +670,8 @@ private fun EndpointStatusRow(ep: FcmEndpointResult, darkTheme: Boolean) {
                             Text(
                                 text = "Fake-IP",
                                 style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
                             )
@@ -665,6 +701,8 @@ private fun EndpointStatusRow(ep: FcmEndpointResult, darkTheme: Boolean) {
                 style = MaterialTheme.typography.labelMedium,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
                 color = badgeColor,
             )
         }
@@ -697,11 +735,17 @@ private fun EventLogRow(event: GuardEvent, darkTheme: Boolean) {
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = dotColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = formatShortTime(event.timestampMs),
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    softWrap = false,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
